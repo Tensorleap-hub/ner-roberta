@@ -149,17 +149,22 @@ def ner_labels_gt(sample_id: str, preprocess: PreprocessResponse) -> np.ndarray:
     return onehot
 
 
+@tensorleap_gt_encoder(name="token_mask")
+def token_mask_gt(sample_id: str, preprocess: PreprocessResponse) -> np.ndarray:
+    return preprocess.data[sample_id]["attention_mask"].astype(np.float32)
+
+
 # --------------------------------------------------------------------------- #
 # Custom loss (per-sample masked softmax cross-entropy; batched in -> 1D out)
 # --------------------------------------------------------------------------- #
 @tensorleap_custom_loss("token_ce_loss")
 def token_ce_loss(prediction: np.ndarray, ner_labels: np.ndarray,
-                  attention_mask: np.ndarray) -> np.ndarray:
-    # prediction [B,32,7] logits, ner_labels [B,32,7] one-hot, attention_mask [B,32]
+                  token_mask: np.ndarray) -> np.ndarray:
+    # prediction [B,32,7] logits, ner_labels [B,32,7] one-hot, token_mask [B,32]
     z = prediction - prediction.max(axis=-1, keepdims=True)
     log_prob = z - np.log(np.exp(z).sum(axis=-1, keepdims=True))  # [B,32,7]
     ce = -(ner_labels * log_prob).sum(axis=-1)                    # [B,32]
-    mask = (attention_mask > 0.5).astype(np.float32)             # ignore padding
+    mask = (token_mask > 0.5).astype(np.float32)                 # ignore padding
     per_sample = (ce * mask).sum(axis=1) / np.clip(mask.sum(axis=1), 1.0, None)
     return per_sample.astype(np.float32)                          # [B]
 
@@ -169,10 +174,10 @@ def token_ce_loss(prediction: np.ndarray, ner_labels: np.ndarray,
 # --------------------------------------------------------------------------- #
 @tensorleap_custom_metric("token_accuracy", direction=MetricDirection.Upward)
 def token_accuracy(prediction: np.ndarray, ner_labels: np.ndarray,
-                   attention_mask: np.ndarray) -> np.ndarray:
+                   token_mask: np.ndarray) -> np.ndarray:
     pred = prediction.argmax(axis=-1)             # [B,32]
     gold = ner_labels.argmax(axis=-1)             # [B,32]
-    mask = attention_mask > 0.5                   # [B,32] ignore padding
+    mask = token_mask > 0.5                       # [B,32] ignore padding
     correct = ((pred == gold) & mask).sum(axis=1)
     total = np.clip(mask.sum(axis=1), 1, None)
     return (correct / total).astype(np.float32)   # [B]
@@ -279,12 +284,13 @@ def integration_test(sample_id: str, preprocess: PreprocessResponse):
     ids = input_ids_encoder(sample_id, preprocess)
     mask = attention_mask_encoder(sample_id, preprocess)
     gt = ner_labels_gt(sample_id, preprocess)
+    token_mask = token_mask_gt(sample_id, preprocess)
     model = load_model()
     in0 = model.get_inputs()[0].name
     in1 = model.get_inputs()[1].name
     logits = model.run(None, {in0: ids, in1: mask})[0]
-    token_ce_loss(logits, gt, mask)
-    token_accuracy(logits, gt, mask)
+    token_ce_loss(logits, gt, token_mask)
+    token_accuracy(logits, gt, token_mask)
     metadata(sample_id, preprocess)
     spr = SamplePreprocessResponse(sample_id, preprocess)
     ner_predicted_viz(logits, spr)

@@ -133,7 +133,7 @@ subword of each word (continuation/special/pad positions masked to `-100`).
 |---|---|---|
 | `@tensorleap_preprocess` | — | reads `training.pkl` / `validation.pkl` from the data volume |
 | `@tensorleap_input_encoder` | `input_ids`, `attention_mask` | unbatched `[32]` float32 |
-| `@tensorleap_gt_encoder` | `ner_labels` | one-hot `[32, 7]` |
+| `@tensorleap_gt_encoder` | `ner_labels`, `token_mask` | one-hot `[32, 7]`; `token_mask` is the attention mask again, for the loss and metric (the platform does not accept a model-input encoder as a loss argument) |
 | `@tensorleap_load_model` | — | ONNX `InferenceSession`; 1 prediction type `ner_logits` (7 labels) |
 | `@tensorleap_custom_loss` | `token_ce_loss` | masked per-sample softmax cross-entropy |
 | `@tensorleap_custom_metric` | `token_accuracy` | per-sample token accuracy (Upward) |
