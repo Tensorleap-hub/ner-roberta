@@ -1,7 +1,7 @@
-"""Tensorleap integration for XLM-RoBERTa MEDDOCAN NER (3-class BIO).
+"""Tensorleap integration for Longformer-large MEDDOCAN NER (3-class BIO).
 
 Decorator-style integration. The model is a float32-input ONNX token classifier
-(input_ids/attention_mask [B,32] -> logits [B,32,7]); the dataset is read from
+(input_ids/attention_mask [1,4096] -> logits [1,4096,7]); the dataset is read from
 the Tensorleap data volume via a config-driven path.
 """
 
@@ -111,7 +111,7 @@ def preprocess() -> List[PreprocessResponse]:
 
 
 # --------------------------------------------------------------------------- #
-# Input encoders (one per model input; unbatched [32] float32)
+# Input encoders (one per model input; unbatched [4096] float32)
 # --------------------------------------------------------------------------- #
 @tensorleap_input_encoder(name="input_ids", channel_dim=-1)
 def input_ids_encoder(sample_id: str, preprocess: PreprocessResponse) -> np.ndarray:
@@ -139,7 +139,7 @@ def load_model():
 
 
 # --------------------------------------------------------------------------- #
-# Ground truth (one-hot per-subword BIO labels, [32, 7] — aligned to the logits)
+# Ground truth (one-hot per-subword BIO labels, [4096, 7] — aligned to the logits)
 # --------------------------------------------------------------------------- #
 @tensorleap_gt_encoder(name="ner_labels")
 def ner_labels_gt(sample_id: str, preprocess: PreprocessResponse) -> np.ndarray:
@@ -160,10 +160,10 @@ def token_mask_gt(sample_id: str, preprocess: PreprocessResponse) -> np.ndarray:
 @tensorleap_custom_loss("token_ce_loss")
 def token_ce_loss(prediction: np.ndarray, ner_labels: np.ndarray,
                   token_mask: np.ndarray) -> np.ndarray:
-    # prediction [B,32,7] logits, ner_labels [B,32,7] one-hot, token_mask [B,32]
+    # prediction [B,4096,7] logits, ner_labels [B,4096,7] one-hot, token_mask [B,4096]
     z = prediction - prediction.max(axis=-1, keepdims=True)
-    log_prob = z - np.log(np.exp(z).sum(axis=-1, keepdims=True))  # [B,32,7]
-    ce = -(ner_labels * log_prob).sum(axis=-1)                    # [B,32]
+    log_prob = z - np.log(np.exp(z).sum(axis=-1, keepdims=True))  # [B,4096,7]
+    ce = -(ner_labels * log_prob).sum(axis=-1)                    # [B,4096]
     mask = (token_mask > 0.5).astype(np.float32)                 # ignore padding
     per_sample = (ce * mask).sum(axis=1) / np.clip(mask.sum(axis=1), 1.0, None)
     return per_sample.astype(np.float32)                          # [B]
@@ -175,9 +175,9 @@ def token_ce_loss(prediction: np.ndarray, ner_labels: np.ndarray,
 @tensorleap_custom_metric("token_accuracy", direction=MetricDirection.Upward)
 def token_accuracy(prediction: np.ndarray, ner_labels: np.ndarray,
                    token_mask: np.ndarray) -> np.ndarray:
-    pred = prediction.argmax(axis=-1)             # [B,32]
-    gold = ner_labels.argmax(axis=-1)             # [B,32]
-    mask = token_mask > 0.5                       # [B,32] ignore padding
+    pred = prediction.argmax(axis=-1)             # [B,4096]
+    gold = ner_labels.argmax(axis=-1)             # [B,4096]
+    mask = token_mask > 0.5                       # [B,4096] ignore padding
     correct = ((pred == gold) & mask).sum(axis=1)
     total = np.clip(mask.sum(axis=1), 1, None)
     return (correct / total).astype(np.float32)   # [B]
@@ -260,9 +260,9 @@ def _merge_to_words(tokens, label_ids, word_start, attention_mask):
 def ner_predicted_viz(prediction: np.ndarray,
                       spr: SamplePreprocessResponse) -> LeapTextMask:
     s = _spr_sample(spr)
-    if prediction.ndim == 3:        # drop batch dim if present ([B,32,7] -> [32,7])
+    if prediction.ndim == 3:        # drop batch dim if present ([B,4096,7] -> [4096,7])
         prediction = prediction[0]
-    pred_ids = prediction.argmax(axis=-1)               # [32] per-subword pred
+    pred_ids = prediction.argmax(axis=-1)               # [4096] per-subword pred
     words, mask = _merge_to_words(s["tokens"], pred_ids,
                                   s["word_start_mask"], s["attention_mask"])
     return LeapTextMask(mask=mask, text=words, labels=LABELS)

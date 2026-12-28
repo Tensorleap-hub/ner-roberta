@@ -8,7 +8,7 @@ from .config import BASE_MODEL, ID2LABEL, LABEL2ID, NUM_LABELS
 
 
 def build_model():
-    """`xlm-roberta-base` + a NUM_LABELS-way token-classification head."""
+    """`BASE_MODEL` + a NUM_LABELS-way token-classification head."""
     return AutoModelForTokenClassification.from_pretrained(
         BASE_MODEL,
         num_labels=NUM_LABELS,

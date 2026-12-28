@@ -5,10 +5,10 @@ Pipeline per document:
   2. map MEDDOCAN entity types to {PER, GPE, STREET} (drop the rest);
   3. word-tokenize with the custom punctuation tokenizer (keeps char offsets);
   4. assign BIO labels to words from the entity char spans;
-  5. subword-tokenize words with the XLM-R tokenizer, aligning labels to subwords
-     (continuation subwords get the I- label);
-  6. slide a window of WINDOW_SIZE (incl. <s>/</s>) with WINDOW_STRIDE over the
-     subword stream, padding the tail.
+  5. subword-tokenize words with the BASE_MODEL tokenizer, aligning labels to
+     subwords (continuation subwords get the I- label);
+  6. fill one window of WINDOW_SIZE (incl. <s>/</s>) per document with the document
+     and the ones after it, padding the last windows of the split.
 
 This module imports the heavy ML stack and is used only by prepare_data.py /
 train.py — NOT by leap_integration.py.
@@ -16,6 +16,7 @@ train.py — NOT by leap_integration.py.
 
 import os
 import pickle
+from itertools import chain, islice
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -138,7 +139,9 @@ def encode_document(doc: dict, tokenizer) -> List[Tuple[int, int, int, str]]:
         prev_w = w
         wl = word_labels[w]
         label = wl if is_start else _continuation_label(wl)
-        token_str = tokenizer.convert_ids_to_tokens(sub_id)
+        # Byte-level BPE pieces do not decode to accented letters one by one, so
+        # the first subword carries the whole word for the visualizers.
+        token_str = words[w] if is_start else ""
         flat.append((sub_id, LABEL2ID[label], 1 if is_start else 0, token_str))
     return flat
 
@@ -193,11 +196,13 @@ def make_windows(doc_id: str, split_key: str, flat, tokenizer) -> List[dict]:
 def build_split(split: str, tokenizer=None) -> Dict[str, dict]:
     """Build all windowed samples for a bigbio split. Returns {sample_id: sample}."""
     if tokenizer is None:
-        tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
+        tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, add_prefix_space=True)
     split_key = SPLIT_MAP[split]
     samples: Dict[str, dict] = {}
-    for doc in load_documents(split):
-        flat = encode_document(doc, tokenizer)
+    docs = load_documents(split)
+    encoded = [encode_document(doc, tokenizer) for doc in docs]
+    for i, doc in enumerate(docs):
+        flat = list(islice(chain.from_iterable(encoded[i:]), CONTENT_SIZE))
         if not flat:
             continue
         for win in make_windows(doc["document_id"], split_key, flat, tokenizer):
@@ -213,7 +218,7 @@ def prepare_dataset(out_dir: str = DATASET_DIR, verbose: bool = True) -> str:
     ``{"sample_ids": [...], "samples": {sid: {...}}}``.
     """
     os.makedirs(out_dir, exist_ok=True)
-    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL)
+    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, add_prefix_space=True)
     for split, key in SPLIT_MAP.items():
         samples = build_split(split, tokenizer=tokenizer)
         sample_ids = sorted(samples.keys())

@@ -1,4 +1,4 @@
-"""Fine-tune xlm-roberta-base on the windowed MEDDOCAN data.
+"""Fine-tune BASE_MODEL on the windowed MEDDOCAN data.
 
 Loss is computed only on the first subword of each word (continuation subwords
 and special/pad positions are masked to -100), matching the postprocessing that
@@ -79,7 +79,7 @@ def evaluate(model, loader, device) -> dict:
     return out
 
 
-def train(epochs: int = 3, batch_size: int = 32, lr: float = 5e-5,
+def train(epochs: int = 3, batch_size: int = 1, lr: float = 1e-5,
           out_dir: str = "checkpoints", limit: int = 0) -> str:
     sys.stdout.reconfigure(line_buffering=True)  # live logs, not buffered
     device = _pick_device()
@@ -93,9 +93,10 @@ def train(epochs: int = 3, batch_size: int = 32, lr: float = 5e-5,
     print(f"train windows: {len(train_ds)} | val windows: {len(val_ds)}")
 
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
-    val_loader = DataLoader(val_ds, batch_size=64, shuffle=False)
+    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False)
 
     model = build_model().to(device)
+    model.gradient_checkpointing_enable()
     opt = torch.optim.AdamW(model.parameters(), lr=lr)
 
     for epoch in range(1, epochs + 1):
@@ -132,8 +133,8 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=3)
-    ap.add_argument("--batch-size", type=int, default=32)
-    ap.add_argument("--lr", type=float, default=5e-5)
+    ap.add_argument("--batch-size", type=int, default=1)
+    ap.add_argument("--lr", type=float, default=1e-5)
     ap.add_argument("--out-dir", default="checkpoints")
     ap.add_argument("--limit", type=int, default=0, help="cap train windows (debug)")
     args = ap.parse_args()

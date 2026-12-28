@@ -14,20 +14,25 @@ REPO_ROOT = os.path.dirname(_THIS_DIR)
 # The processed dataset lives in the Tensorleap data volume. It is read at
 # runtime from a CONFIG-DRIVEN path (a mount point on the platform), never a
 # hardcoded one — override with NER_DATASET_DIR if the mount differs.
-DATASET_DIR = os.environ.get(
-    "NER_DATASET_DIR",
-    "/Users/yotamazriel/tensorleap/data/ner-roberta",
+# The subfolder keeps these samples apart from the 32-token ones the other
+# branches write to the same mount.
+DATASET_DIR = os.path.join(
+    os.environ.get(
+        "NER_DATASET_DIR",
+        "/Users/yotamazriel/tensorleap/data/ner-roberta",
+    ),
+    "longformer-4096",
 )
 
 # The ONNX model is uploaded to the platform SEPARATELY (not bundled, not in the
 # data volume). This path is only used for local runs / the integration test.
 MODEL_PATH = os.environ.get(
     "NER_MODEL_PATH",
-    os.path.join(REPO_ROOT, "model", "ner_roberta.onnx"),
+    os.path.join(REPO_ROOT, "model", "longformer_large_4096.onnx"),
 )
 
 # --- Base model ------------------------------------------------------------
-BASE_MODEL = "xlm-roberta-base"
+BASE_MODEL = "allenai/longformer-large-4096"
 
 # --- Label scheme (BIO over 3 entity classes) ------------------------------
 ENTITY_CLASSES = ["PER", "GPE", "STREET"]
@@ -59,12 +64,13 @@ MEDDOCAN_TYPE_MAP = {
 }
 
 # --- Windowing / model I/O -------------------------------------------------
-# WINDOW_SIZE is the model's fixed sequence length (the ONNX input is [B, 32]),
-# INCLUDING the two special tokens (<s> ... </s>). Content per window is
-# WINDOW_SIZE - 2, advanced by WINDOW_STRIDE subword tokens each step.
-WINDOW_SIZE = 32
-WINDOW_STRIDE = 16
-CONTENT_SIZE = WINDOW_SIZE - 2  # 30
+# WINDOW_SIZE is the model's fixed sequence length (the ONNX input is [1, 4096]),
+# INCLUDING the two special tokens (<s> ... </s>). Each sample is one document
+# followed by the next documents of the split, cut at CONTENT_SIZE, so the stride
+# equals the content size: one window per sample.
+WINDOW_SIZE = 4096
+CONTENT_SIZE = WINDOW_SIZE - 2  # 4094
+WINDOW_STRIDE = CONTENT_SIZE
 
 # Sentinel for "no word" positions (special tokens / padding) in word_ids.
 NO_WORD = -1
