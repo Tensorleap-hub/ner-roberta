@@ -11,7 +11,7 @@ import os
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(_THIS_DIR)
 
-# The processed dataset (3 MB) is bundled with the code: every platform worker runs
+# The processed dataset (4 MB) is bundled with the code: every platform worker runs
 # preprocess() itself, and one failed download there loses all the samples that
 # worker takes. NER_DATASET_DIR reads it from another folder instead.
 DATASET_DIR = os.path.join(
@@ -69,6 +69,11 @@ MEDDOCAN_TYPE_MAP = {
 WINDOW_SIZE = 4096
 CONTENT_SIZE = WINDOW_SIZE - 2  # 4094
 WINDOW_STRIDE = CONTENT_SIZE
+
+# Every ALL_CAPS_EVERY-th sample is written like a plain-text export of an old
+# hospital system: capitals, no punctuation. The model was not trained on such
+# text and fails on it, which gives the analysis a real failure mode to find.
+ALL_CAPS_EVERY = 10
 
 # Sentinel for "no word" positions (special tokens / padding) in word_ids.
 NO_WORD = -1

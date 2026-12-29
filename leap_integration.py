@@ -196,6 +196,7 @@ def token_accuracy(prediction: np.ndarray, ner_labels: np.ndarray,
     "num_gpe": DatasetMetadataType.int,
     "num_street": DatasetMetadataType.int,
     "has_entity": DatasetMetadataType.boolean,
+    "all_caps": DatasetMetadataType.boolean,
 })
 def metadata(sample_id: str, preprocess: PreprocessResponse) -> dict:
     s = preprocess.data[sample_id]
@@ -215,6 +216,7 @@ def metadata(sample_id: str, preprocess: PreprocessResponse) -> dict:
         "num_gpe": n_gpe,
         "num_street": n_street,
         "has_entity": bool(n_per + n_gpe + n_street > 0),
+        "all_caps": s["all_caps"],
     }
 
 

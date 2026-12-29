@@ -83,7 +83,10 @@ tar -xf model/longformer_large_4096.tar -C model
    labels to subwords (continuation subwords get the `I-` label).
 3. **Windows** — one sample per document, length **4,096** (including `<s>`/`</s>`).
    Documents average about 1,000 tokens, so each sample is filled with the
-   documents that follow it; only the last few of a split are padded.
+   documents that follow it; only the last few of a split are padded. Every 10th
+   sample (50 training, 25 validation) is rewritten in capitals without
+   punctuation, with the same labels. The model was trained before these were
+   added and fails on them, so the evaluation has a failure mode to find.
 4. **Model** — `longformer-large-4096` + a 7-way token-classification head.
 5. **Postprocess** — subwords merged back into words (belongs in
    visualizers/metrics, never baked into the model).
@@ -159,7 +162,7 @@ poetry run python <skill>/scripts/tl_check.py "$(pwd)"   # expect isValid: true
 
 ## Data / model placement (Tensorleap conventions)
 
-- **Dataset** -> `data/longformer-4096` (3 MB), bundled through `leap.yaml`, so no
+- **Dataset** -> `data/longformer-4096` (4 MB), bundled through `leap.yaml`, so no
   worker downloads anything at start. `NER_DATASET_DIR` points it at another folder.
   Built from [bigbio/meddocan](https://huggingface.co/datasets/bigbio/meddocan)
   (CC-BY-4.0) by `scripts/prepare_data.py`.

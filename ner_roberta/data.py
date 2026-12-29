@@ -25,6 +25,7 @@ from datasets import load_dataset
 from transformers import AutoTokenizer
 
 from .config import (
+    ALL_CAPS_EVERY,
     BASE_MODEL,
     CONTENT_SIZE,
     DATASET_DIR,
@@ -86,6 +87,14 @@ def load_documents(split: str) -> List[dict]:
             "entities": entities,
         })
     return docs
+
+
+def to_all_caps(text: str) -> str:
+    """Capitals without punctuation, same length so entity offsets still hold."""
+    return "".join(
+        " " if not (c.isalnum() or c.isspace())
+        else c.upper() if len(c.upper()) == 1 else c
+        for c in text)
 
 
 # --------------------------------------------------------------------------- #
@@ -202,12 +211,16 @@ def build_split(split: str, tokenizer=None) -> Dict[str, dict]:
     samples: Dict[str, dict] = {}
     docs = load_documents(split)
     encoded = [encode_document(doc, tokenizer) for doc in docs]
+    encoded_caps = [encode_document({**doc, "text": to_all_caps(doc["text"])}, tokenizer)
+                    for doc in docs]
     for i, doc in enumerate(docs):
-        flat = list(islice(chain.from_iterable(encoded[i:]), CONTENT_SIZE))
+        all_caps = i % ALL_CAPS_EVERY == 0
+        source = encoded_caps if all_caps else encoded
+        flat = list(islice(chain.from_iterable(source[i:]), CONTENT_SIZE))
         if not flat:
             continue
         for win in make_windows(doc["document_id"], split_key, flat, tokenizer):
-            samples[win["sample_id"]] = win
+            samples[win["sample_id"]] = {**win, "all_caps": all_caps}
     return samples
 
 
