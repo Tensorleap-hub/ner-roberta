@@ -1,11 +1,11 @@
-"""Build the processed MEDDOCAN windows and write them to the data volume.
+"""Build the processed MEDDOCAN windows and write them to ``data/``.
 
 Run from the repo root:
 
     poetry run python scripts/prepare_data.py
 
-Output (one pickle per split) goes to ``config.DATASET_DIR`` — the Tensorleap
-data volume. Each pickle is ``{"sample_ids": [...], "samples": {sid: {...}}}``.
+Output (one pickle per split) goes to ``config.DATASET_DIR``
+(``data/``, bundled with the code). Each pickle is ``{"sample_ids": [...], "samples": {sid: {...}}}``.
 
 This is a thin CLI wrapper; the actual build logic lives in
 ``ner_roberta.data.prepare_dataset`` (also used as the on-demand fallback in

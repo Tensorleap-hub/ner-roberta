@@ -9,6 +9,8 @@ include:
     - ner_roberta/config.py
     - ner_roberta/data.py
     - ner_roberta/tokenization.py
+    - data/longformer-4096/training.pkl.xz
+    - data/longformer-4096/validation.pkl.xz
 exclude:
     - .git/**
     - .venv/**

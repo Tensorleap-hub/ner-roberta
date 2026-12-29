@@ -5,6 +5,7 @@ and special/pad positions are masked to -100), matching the postprocessing that
 merges subwords back into words.
 """
 
+import lzma
 import os
 import pickle
 import sys
@@ -19,7 +20,7 @@ from .model import build_model
 
 class WindowDataset(Dataset):
     def __init__(self, pkl_path: str):
-        with open(pkl_path, "rb") as f:
+        with lzma.open(pkl_path, "rb") as f:
             blob = pickle.load(f)
         self.ids = blob["sample_ids"]
         self.samples = blob["samples"]
@@ -85,8 +86,8 @@ def train(epochs: int = 3, batch_size: int = 1, lr: float = 1e-5,
     device = _pick_device()
     print(f"device: {device}")
 
-    train_ds = WindowDataset(os.path.join(DATASET_DIR, "training.pkl"))
-    val_ds = WindowDataset(os.path.join(DATASET_DIR, "validation.pkl"))
+    train_ds = WindowDataset(os.path.join(DATASET_DIR, "training.pkl.xz"))
+    val_ds = WindowDataset(os.path.join(DATASET_DIR, "validation.pkl.xz"))
     if limit:
         train_ds.ids = train_ds.ids[:limit]
         val_ds.ids = val_ds.ids[: max(1, limit // 4)]

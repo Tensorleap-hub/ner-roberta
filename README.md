@@ -17,7 +17,7 @@ dataset, and (b) a trained ONNX model, which the integration then consumes.
 | Piece | State |
 |---|---|
 | Poetry env (Python 3.10) + ML stack + `code-loader` | ✅ done |
-| Data pipeline → processed windows in the data volume | ✅ done |
+| Data pipeline → processed windows in `data/` | ✅ done |
 | Fine-tuned model → float32-input ONNX (val entity-F1 **0.98** on 60 samples) | ✅ done |
 | `leap_integration.py` + `leap.yaml` (Tensorleap integration) | ✅ done (`check_dataset` valid) |
 
@@ -31,7 +31,7 @@ ner_roberta/
   model.py         # model + float32-input ONNX export wrapper
   train.py         # fine-tune longformer-large (per-epoch checkpoints, live logs)
 scripts/
-  prepare_data.py  # build processed dataset into the Tensorleap data volume
+  prepare_data.py  # build processed dataset into data/
   export_onnx.py   # export a trained checkpoint to ONNX (+ verify)
 checkpoints/        # HF checkpoint written by training (gitignored)
 model/              # longformer_large_4096.tar (Git LFS; uploaded to Tensorleap separately)
@@ -141,7 +141,7 @@ positions masked to `-100`).
 
 | Interface | Name(s) | Notes |
 |---|---|---|
-| `@tensorleap_preprocess` | — | reads `training.pkl` / `validation.pkl` from the data volume |
+| `@tensorleap_preprocess` | — | reads `training.pkl.xz` / `validation.pkl.xz` from `data/longformer-4096` |
 | `@tensorleap_input_encoder` | `input_ids`, `attention_mask` | unbatched `[4096]` float32 |
 | `@tensorleap_gt_encoder` | `ner_labels`, `token_mask` | one-hot `[4096, 7]`; `token_mask` is the attention mask again, for the loss and metric (the platform does not accept a model-input encoder as a loss argument) |
 | `@tensorleap_load_model` | — | ONNX `InferenceSession`; 1 prediction type `ner_logits` (7 labels) |
@@ -159,10 +159,10 @@ poetry run python <skill>/scripts/tl_check.py "$(pwd)"   # expect isValid: true
 
 ## Data / model placement (Tensorleap conventions)
 
-- **Dataset** -> the Tensorleap **data volume** (`NER_DATASET_DIR`, default
-  `/Users/yotamazriel/tensorleap/data/ner-roberta`), in its `longformer-4096`
-  subfolder, read via a config-driven
-  path — not bundled in git or `leap.yaml`.
+- **Dataset** -> `data/longformer-4096` (3 MB), bundled through `leap.yaml`, so no
+  worker downloads anything at start. `NER_DATASET_DIR` points it at another folder.
+  Built from [bigbio/meddocan](https://huggingface.co/datasets/bigbio/meddocan)
+  (CC-BY-4.0) by `scripts/prepare_data.py`.
 - **Model** -> `NER_MODEL_PATH` (default `model/longformer_large_4096.onnx`) for local runs; the
   `.tar` next to it is what `leap push -m` uploads.
 - **Code / assets** the integration reads -> `leap.yaml` `include` (once the

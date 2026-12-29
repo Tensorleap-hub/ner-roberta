@@ -14,6 +14,7 @@ This module imports the heavy ML stack and is used only by prepare_data.py /
 train.py — NOT by leap_integration.py.
 """
 
+import lzma
 import os
 import pickle
 from itertools import chain, islice
@@ -222,8 +223,8 @@ def prepare_dataset(out_dir: str = DATASET_DIR, verbose: bool = True) -> str:
     for split, key in SPLIT_MAP.items():
         samples = build_split(split, tokenizer=tokenizer)
         sample_ids = sorted(samples.keys())
-        path = os.path.join(out_dir, f"{key}.pkl")
-        with open(path, "wb") as f:
+        path = os.path.join(out_dir, f"{key}.pkl.xz")
+        with lzma.open(path, "wb") as f:
             pickle.dump({"sample_ids": sample_ids, "samples": samples}, f)
         if verbose:
             print(f"{key:11s} -> {len(sample_ids):6d} windows -> {path}")

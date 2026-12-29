@@ -2,9 +2,10 @@
 
 Decorator-style integration. The model is a float32-input ONNX token classifier
 (input_ids/attention_mask [1,4096] -> logits [1,4096,7]); the dataset is read from
-the Tensorleap data volume via a config-driven path.
+``data/`` via a config-driven path.
 """
 
+import lzma
 import os
 import pickle
 from typing import List
@@ -51,17 +52,17 @@ from ner_roberta.config import (
 
 
 # --------------------------------------------------------------------------- #
-# Dataset access (read from the data volume via a config-driven path)
+# Dataset access (bundled with the code, read via a config-driven path)
 # --------------------------------------------------------------------------- #
 _SPLIT_CACHE = {}
 
 
 def _ensure_prepared(path: str) -> None:
-    """If a processed split is missing, fetch + build it into the data volume.
+    """If a processed split is missing, fetch + build it into DATASET_DIR.
 
     Lazy local convenience: the heavy prep deps (transformers/datasets) are
     imported only here, so the integration module stays import-light and the
-    platform — where the dataset is pre-placed in the data volume — never runs
+    platform — where the dataset is bundled with the code — never runs
     this path. If the data is missing AND the prep deps are unavailable (e.g. on
     the platform), it raises a clear, actionable error instead of failing deep.
     """
@@ -82,9 +83,9 @@ def _ensure_prepared(path: str) -> None:
 def _load_split(state_key: str) -> dict:
     """Load a processed split pickle ({"sample_ids": [...], "samples": {...}})."""
     if state_key not in _SPLIT_CACHE:
-        path = os.path.join(DATASET_DIR, f"{state_key}.pkl")
+        path = os.path.join(DATASET_DIR, f"{state_key}.pkl.xz")
         _ensure_prepared(path)
-        with open(path, "rb") as f:
+        with lzma.open(path, "rb") as f:
             _SPLIT_CACHE[state_key] = pickle.load(f)
     return _SPLIT_CACHE[state_key]
 

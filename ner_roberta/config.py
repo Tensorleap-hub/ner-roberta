@@ -11,15 +11,13 @@ import os
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(_THIS_DIR)
 
-# The processed dataset lives in the Tensorleap data volume. It is read at
-# runtime from a CONFIG-DRIVEN path (a mount point on the platform), never a
-# hardcoded one — override with NER_DATASET_DIR if the mount differs.
-# The subfolder keeps these samples apart from the 32-token ones the other
-# branches write to the same mount.
+# The processed dataset (3 MB) is bundled with the code: every platform worker runs
+# preprocess() itself, and one failed download there loses all the samples that
+# worker takes. NER_DATASET_DIR reads it from another folder instead.
 DATASET_DIR = os.path.join(
     os.environ.get(
         "NER_DATASET_DIR",
-        "/Users/yotamazriel/tensorleap/data/ner-roberta",
+        os.path.join(REPO_ROOT, "data"),
     ),
     "longformer-4096",
 )
